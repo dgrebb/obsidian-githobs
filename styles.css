@@ -2,7 +2,36 @@
 	width: 3.5rem;
 }
 
-.githobs-delete-repo-btn {
-	margin-bottom: 10px;
-	margin-left: auto;
+.githobs-settings-details {
+	margin-top: var(--size-4-6);
+	border-top: 1px solid var(--background-modifier-border);
+	padding-top: var(--size-4-4);
+}
+
+.githobs-settings-details summary {
+	cursor: pointer;
+	color: var(--text-normal);
+	font-weight: var(--font-semibold);
+	margin-bottom: var(--size-4-3);
+}
+
+.githobs-settings-details[open] summary {
+	margin-bottom: var(--size-4-4);
+}
+
+.githobs-settings-guide {
+	color: var(--text-muted);
+	margin: 0 0 var(--size-4-3);
+	line-height: var(--line-height-normal);
+}
+
+.githobs-settings-list {
+	color: var(--text-muted);
+	margin: 0 0 var(--size-4-4) var(--size-4-5);
+	padding: 0;
+}
+
+.githobs-settings-list li {
+	margin: var(--size-4-1) 0;
+	line-height: var(--line-height-normal);
 }
