@@ -1,0 +1,21 @@
+# Build the Obsidian plugin for development and testing.
+name: Build Obsidian plugin
+
+on:
+    pull_request:
+
+jobs:
+    build:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v3
+
+            - name: Use Node.js
+              uses: actions/setup-node@v3
+              with:
+                  node-version: "26.x"
+
+            - name: Build plugin
+              run: |
+                  npm install
+                  npm run build
