@@ -38,8 +38,14 @@ Alternatively, you ca install manually:
 <img width="100%" alt="githobs setting" src="https://github.com/GabAlpha/obsidian-githobs/assets/3099816/fc72b722-35e5-4b33-9ed6-dc4b7671088f">
 
 Under the **settings** page, you need to insert those information:
-1. a valid **GitHub token** (link to [create one](https://github.com/settings/tokens)) <br>
-Is just required **repo** scope (repo:status, repo_deployment, public_repo, repo:invite, security_events)
+1. a **GitHub token source**. Plugin settings are saved in `.obsidian/plugins/githobs/data.json`, which lives in the vault. A pasted token is stored there in plaintext and may be copied by sync or backups. Plaintext tokens are still supported.
+   To keep the secret out of `.obsidian`, store only a reference in the token field:
+   - **blank**: automatically use `GH_TOKEN`, then `GITHUB_TOKEN`, then `gh auth token` from the GitHub CLI
+   - **environment variable**: `$GH_TOKEN`, `${GITHUB_TOKEN}`, or a bare name such as `MY_GITHUB_TOKEN`
+   - **password-manager command**: `$(pass my/path/to/ghtoken)`, `` `pass my/path/to/ghtoken` ``, or `echo $(pass my/path/to/ghtoken)`
+   - **plaintext token**: paste a token created [here](https://github.com/settings/tokens). Required scope remains **repo** (repo:status, repo_deployment, public_repo, repo:invite, security_events)
+
+   Resolved tokens stay in memory only. Commands run locally on desktop when GitHobs talks to GitHub. After switching away from a pasted token, clear or replace the field so the old secret is removed from `data.json`.
 
 <img width="50%" alt="Github Token" src="https://github.com/GabAlpha/obsidian-githobs/assets/3099816/7690b706-38d0-4ce0-b05f-6c10ce213db5">
 

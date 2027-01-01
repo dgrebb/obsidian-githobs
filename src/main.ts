@@ -1,4 +1,5 @@
 import { GenericSettings, migrate } from 'helper/migrations';
+import { clearGithubTokenCache } from 'helper/token';
 import { Plugin } from 'obsidian';
 
 import { GitHobsSettings, SettingTab } from 'settings';
@@ -64,6 +65,7 @@ export default class GitHobs extends Plugin {
 	}
 
 	async saveSettings() {
+		clearGithubTokenCache();
 		await this.saveData(this.settings);
 	}
 }

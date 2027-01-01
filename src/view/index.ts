@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+import { resolveGithubToken } from 'helper/token';
 import { ItemView, MarkdownView, Notice, WorkspaceLeaf, setIcon } from 'obsidian';
 import { GitHobsSettings } from 'settings';
 import * as PropertiesHelper from '../helper/properties';
@@ -85,14 +86,20 @@ export class GithubIssueControlsView extends ItemView {
 
 		const viewContainer = createContainer(rootElement);
 
-		if (!this.settings.token || this.settings.repos.length === 0) {
+		const tokenResolution = await resolveGithubToken(this.settings.token);
+
+		if (!tokenResolution.ok || this.settings.repos.length === 0) {
 			obContainer.empty();
 
 			createSection(
 				viewContainer,
 				{
 					info: 'Missing settings! 🚨',
-					description: { text: 'Please setup settings first' }
+					description: {
+						text: tokenResolution.ok
+							? 'Please setup settings first'
+							: tokenResolution.error
+					}
 				},
 				true
 			);
