@@ -56,13 +56,23 @@ Under the **settings** page, you need to insert those information:
 
 <img width="100%" alt="githobs screen" src="https://github.com/GabAlpha/obsidian-githobs/assets/3099816/7770efc5-13db-4583-9e19-9657144b467a">
 
-Open and **edit your issue** directly from Obsidian:
-1. open the dedicated **sidebar**
-2. create new note
-3. insert the **issue number** to track and click
-4. make job on your issue
-5. **push** your updates to the repo
-6. if you need, before you can **pull** and of course **fetch**
+Open and **edit your issue** directly from Obsidian. The settings page includes the same how-to.
+
+Create a new "GitHub Issues" folder in your vault (the name does not matter), create a new note, and open the GitHobs sidebar to turn that note into an issue. The note title is the issue title, and the note body is the issue body.
+
+Create a new issue:
+1. add a token source and at least one repo in settings
+2. create a new "GitHub Issues" folder in your vault (the name does not matter)
+3. create a new note and keep it open in the main pane
+4. open the GitHobs sidebar with the GitHub ribbon icon
+5. choose the repo, leave **Issue number** empty, and **push**
+6. GitHobs creates the issue, writes `github_issue` and `github_repo` into the note, and renames the note to the issue title
+
+Open an existing issue in a note:
+1. open a markdown note and the sidebar
+2. choose the repo
+3. enter the GitHub **issue number** and click the crosshair button to pull it into the note
+4. **fetch** to compare dates, **pull** to copy GitHub into the note, or **push** to send note edits back to the issue
 
 ---
 
