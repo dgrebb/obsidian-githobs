@@ -1,3 +1,4 @@
+import { describeTokenSource } from 'helper/tokenSource';
 import GitHobs from 'main';
 import { App, PluginSettingTab, Setting } from 'obsidian';
 
@@ -61,33 +62,26 @@ export class SettingTab extends PluginSettingTab {
 
 		containerEl.empty();
 
-		const createDescriptionWithLink = ({
-			text,
-			href,
-			aText
-		}: {
-			text: string;
-			href: string;
-			aText: string;
-		}) => {
-			const fragment = document.createDocumentFragment();
-			const div = fragment.createDiv({ text: text });
-			div.createEl('a', { href: href, text: aText });
-			fragment.append(div);
-			return fragment;
-		};
+		const tokenDescription = document.createDocumentFragment();
+		tokenDescription.appendText(
+			'Leave blank to use GH_TOKEN, then GITHUB_TOKEN, then gh auth token. You can also enter an environment variable such as $GH_TOKEN, a command such as $(pass my/path/to/ghtoken), or a personal access token. '
+		);
+		tokenDescription.createEl('a', {
+			href: 'https://github.com/settings/tokens/new',
+			text: 'Create a token'
+		});
 
 		createFormSetting(plugin, containerEl, {
-			name: 'Github Token',
-			description: createDescriptionWithLink({
-				href: 'https://github.com/settings/tokens/new',
-				text: 'Add the github token, alternately ',
-				aText: 'create one'
-			}),
-			placeholder: 'Enter your secret',
+			name: 'GitHub token source',
+			description: tokenDescription,
+			placeholder: 'Leave blank, or enter $GH_TOKEN or $(pass path)',
 			value: settingsValues.token,
 			onChange: (val) => (plugin.settings.token = val)
 		});
+
+		new Setting(containerEl)
+			.setName('Current token source')
+			.setDesc(describeTokenSource(settingsValues.token));
 
 		const div = containerEl.createDiv({ cls: 'setting-item' });
 		const div1 = div.createDiv({ cls: 'setting-item-info' });
@@ -98,7 +92,6 @@ export class SettingTab extends PluginSettingTab {
 		addRepoBtn.onclick = async () => {
 			settingsValues.repos = [...settingsValues.repos, { owner: '', repo: '', code: '' }];
 			await plugin.saveSettings();
-			// reload
 			this.display();
 		};
 

@@ -1,5 +1,18 @@
+import { resolveGithubToken } from 'helper/token';
 import { Notice, requestUrl } from 'obsidian';
 import { GitHobsSettings } from 'settings';
+
+async function githubAuthHeaders(
+	settings: GitHobsSettings
+): Promise<{ Authorization: string } | undefined> {
+	const resolved = await resolveGithubToken(settings.token);
+	if (!resolved.ok) {
+		new Notice(resolved.error);
+		return;
+	}
+
+	return { Authorization: `Bearer ${resolved.token}` };
+}
 
 export async function createIssue(
 	settings: GitHobsSettings,
@@ -13,9 +26,14 @@ export async function createIssue(
 		return;
 	}
 
+	const headers = await githubAuthHeaders(settings);
+	if (!headers) {
+		return;
+	}
+
 	const res = await requestUrl({
 		url: `https://api.github.com/repos/${repo.owner}/${repo.repo}/issues`,
-		headers: { Authorization: `Bearer ${settings.token}` },
+		headers,
 		method: 'POST',
 		body: JSON.stringify(body)
 	});
@@ -40,9 +58,14 @@ export async function updateIssue(
 		return;
 	}
 
+	const headers = await githubAuthHeaders(settings);
+	if (!headers) {
+		return;
+	}
+
 	const res = await requestUrl({
 		url: `https://api.github.com/repos/${repo.owner}/${repo.repo}/issues/${issueId}`,
-		headers: { Authorization: `Bearer ${settings.token}` },
+		headers,
 		method: 'PATCH',
 		body: JSON.stringify(body)
 	});
@@ -62,9 +85,14 @@ export async function getIssue(settings: GitHobsSettings, issueId: string, selec
 		return;
 	}
 
+	const headers = await githubAuthHeaders(settings);
+	if (!headers) {
+		return;
+	}
+
 	const res = await requestUrl({
 		url: `https://api.github.com/repos/${repo.owner}/${repo.repo}/issues/${issueId}`,
-		headers: { Authorization: `Bearer ${settings.token}` },
+		headers,
 		method: 'GET'
 	});
 
