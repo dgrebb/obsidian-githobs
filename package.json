@@ -35,13 +35,7 @@
 	},
 	"overrides": {
 		"glob": "15.0.21",
-		"ls": "1.0.0",
 		"minimatch": "11.0.33"
-	},
-	"dependencies": {
-		"approve": "0.0.12",
-		"ls": "1.0.0",
-		"scripts": "0.1.0"
 	},
 	"allowScripts": {
 		"esbuild@0.28.2": true
