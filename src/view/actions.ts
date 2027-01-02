@@ -1,134 +1,115 @@
+import { App, Notice, TFile, normalizePath } from 'obsidian';
 import * as Api from '../api';
-import * as PropertiesHelper from '../helper/properties';
-import * as TitleHelper from '../helper/title';
-import { GitHobsSettings } from 'settings';
-import { Notice, TFile } from 'obsidian';
-import { GitHubIssueStatus } from 'view';
+import {
+	PROPERTIES,
+	getNoteBody,
+	readFrontmatterValue,
+	replaceNoteBody,
+	writeFrontmatterValue
+} from '../helper/frontmatter';
+import { sanitize } from '../helper/title';
+import { GitHobsSettings } from '../settings';
+import { GitHubIssueStatus } from './constants';
 
-async function updateFile(
-	file: TFile,
-	res: { json: { title: string; body: string; number: string; updated_at: string } } | undefined
-) {
-	if (res?.json.title) {
-		const title = TitleHelper.sanitize(res?.json.title);
-		await this.app.vault.rename(
-			file,
-			file?.parent?.path === '/' ? `${title}.md` : `${file?.parent?.path}/${title}.md`
+async function updateFile(app: App, file: TFile, issue: Api.GitHubIssue): Promise<void> {
+	if (issue.title) {
+		const title = sanitize(issue.title);
+		const parentPath = file.parent?.path;
+		const nextPath = normalizePath(
+			!parentPath || parentPath === '/' ? `${title}.md` : `${parentPath}/${title}.md`
 		);
+		await app.fileManager.renameFile(file, nextPath);
 	}
 
-	if (res) {
-		const contentOfFile = await this.app.vault.read(file);
-		const { properties } = PropertiesHelper.readProperties(contentOfFile);
+	await writeFrontmatterValue(app, file, PROPERTIES.issue, String(issue.number));
 
-		const formattedProperties = (
-			properties
-				? [
-						PropertiesHelper.PROPERTIES_DELIMITER,
-						...properties,
-						PropertiesHelper.PROPERTIES_DELIMITER
-				  ]
-				: []
-		).join('\n');
-
-		const propertiesWithGithubIssueNumber = await PropertiesHelper.writeProperty(
-			formattedProperties,
-			file,
-			PropertiesHelper.PROPERTIES.issue,
-			res.json.number
-		);
-
-		await this.app.vault.modify(file, `${propertiesWithGithubIssueNumber}${res.json.body}`, {
-			mtime: new Date(res.json.updated_at).getTime()
-		});
-	}
+	await app.vault.process(
+		file,
+		(content) => replaceNoteBody(content, issue.body ?? ''),
+		{ mtime: new Date(issue.updated_at).getTime() }
+	);
 }
 
 export async function pushIssue(
+	app: App,
 	issueId: string | undefined,
 	file: TFile,
 	settings: GitHobsSettings,
 	selectedRepo: string
-) {
-	const contentOfFile = await this.app.vault.read(file);
-	const title = TitleHelper.sanitize(file.basename);
+): Promise<void> {
+	const content = await app.vault.read(file);
+	const title = sanitize(file.basename);
+	const body = getNoteBody(content);
 
 	if (issueId) {
-		const res = await Api.updateIssue(
-			settings,
-			issueId,
-			{
-				title: title,
-				body: PropertiesHelper.removeProperties(contentOfFile)
-			},
-			selectedRepo
-		);
-
-		if (res?.status === 200) {
-			await updateFile(file, res);
+		const issue = await Api.updateIssue(settings, issueId, { title, body }, selectedRepo);
+		if (issue) {
+			await updateFile(app, file, issue);
 		}
 		return;
 	}
 
-	const res = await Api.createIssue(
-		settings,
-		{
-			title: title,
-			body: PropertiesHelper.removeProperties(contentOfFile)
-		},
-		selectedRepo
-	);
-
-	if (res?.status === 201) {
-		await updateFile(file, res);
+	const issue = await Api.createIssue(settings, { title, body }, selectedRepo);
+	if (issue) {
+		await updateFile(app, file, issue);
 	}
 }
 
 export async function fetchIssue(
+	app: App,
 	issueId: string,
 	settings: GitHobsSettings,
 	file: TFile,
 	selectedRepo: string
-) {
-	const res = await Api.getIssue(settings, issueId, selectedRepo);
+): Promise<{ date: string | undefined; status: GitHubIssueStatus | undefined }> {
+	const issue = await Api.getIssue(settings, issueId, selectedRepo);
+	const lastDate = file.stat.mtime;
+	let status: GitHubIssueStatus | undefined;
 
-	const fileRead = this.app.vault.getFiles().find((f: TFile) => f.path === file.path);
-	const lastDate = fileRead.stat.mtime;
-
-	let status: GitHubIssueStatus | undefined = undefined;
-
-	if (lastDate && new Date(res?.json.updated_at) > new Date(lastDate)) {
+	if (issue?.updated_at && lastDate && new Date(issue.updated_at) > new Date(lastDate)) {
 		status = GitHubIssueStatus.CanPull;
 	}
 
-	if (lastDate && new Date(res?.json.updated_at) < new Date(lastDate)) {
+	if (issue?.updated_at && lastDate && new Date(issue.updated_at) < new Date(lastDate)) {
 		status = GitHubIssueStatus.CanPush;
 	}
 
-	return { date: res?.json.updated_at, status };
+	return { date: issue?.updated_at, status };
 }
 
 export async function pullIssue(
+	app: App,
 	issueId: string,
 	file: TFile,
 	settings: GitHobsSettings,
 	selectedRepo: string
-) {
-	const res = await Api.getIssue(settings, issueId, selectedRepo);
-	await updateFile(file, res);
+): Promise<void> {
+	const issue = await Api.getIssue(settings, issueId, selectedRepo);
+	if (issue) {
+		await updateFile(app, file, issue);
+	}
 }
 
 export async function changeIssueId(
+	app: App,
 	issueId: string,
 	file: TFile,
 	settings: GitHobsSettings,
 	selectedRepo: string
-) {
+): Promise<void> {
 	try {
-		await pullIssue(issueId, file, settings, selectedRepo);
-
-		new Notice('Issue changed!');
-	} catch (err) {
-		new Notice(err);
+		await writeFrontmatterValue(app, file, PROPERTIES.issue, issueId);
+		await pullIssue(app, issueId, file, settings, selectedRepo);
+		new Notice('Issue changed.');
+	} catch (error) {
+		new Notice(error instanceof Error ? error.message : String(error));
 	}
+}
+
+export function readIssueId(app: App, file: TFile): string | undefined {
+	return readFrontmatterValue(app, file, PROPERTIES.issue);
+}
+
+export function readRepoCode(app: App, file: TFile): string | undefined {
+	return readFrontmatterValue(app, file, PROPERTIES.repo);
 }

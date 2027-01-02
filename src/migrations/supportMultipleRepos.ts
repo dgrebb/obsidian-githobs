@@ -1,4 +1,5 @@
-import { GenericSettings } from 'helper/migrations';
+import { GenericSettings } from '../helper/migrations';
+import { repoCode } from '../settings';
 
 /**
 From (version 0)
@@ -19,17 +20,18 @@ To (version 1)
 	}[];
 }
 */
-export function supportMultipleRepos(settings: GenericSettings) {
+export function supportMultipleRepos(settings: GenericSettings): GenericSettings {
 	if (settings.version) {
 		return settings;
 	}
 
-	const newSettings: Partial<GenericSettings> = {};
-	newSettings.token = settings.token;
-	newSettings.repos = [
-		{ owner: settings.owner, repo: settings.repo, code: `${settings.owner}|${settings.repo}` }
-	];
-	newSettings.version = 1;
+	const owner = typeof settings.owner === 'string' ? settings.owner : '';
+	const repo = typeof settings.repo === 'string' ? settings.repo : '';
 
-	return newSettings as GenericSettings;
+	return {
+		...settings,
+		token: settings.token,
+		repos: [{ owner, repo, code: repoCode(owner, repo) }],
+		version: 1
+	};
 }

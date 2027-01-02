@@ -1,30 +1,64 @@
 import { Notice, requestUrl } from 'obsidian';
-import { GitHobsSettings } from 'settings';
+import { GitHobsSettings } from './settings';
+
+export interface GitHubIssue {
+	title: string;
+	body: string | null;
+	number: number;
+	updated_at: string;
+}
+
+function findRepo(settings: GitHobsSettings, selectedRepo: string) {
+	return settings.repos.find((repo) => repo.code === selectedRepo);
+}
+
+function githubHeaders(token: string): Record<string, string> {
+	return {
+		Accept: 'application/vnd.github+json',
+		Authorization: `Bearer ${token}`
+	};
+}
+
+async function githubIssueRequest(
+	settings: GitHobsSettings,
+	selectedRepo: string,
+	path: string,
+	method: string,
+	body?: { title: string; body: string }
+): Promise<GitHubIssue | undefined> {
+	const repo = findRepo(settings, selectedRepo);
+	if (!repo) {
+		new Notice('Select a repository.');
+		return undefined;
+	}
+
+	const response = await requestUrl({
+		url: `https://api.github.com/repos/${repo.owner}/${repo.repo}/issues${path}`,
+		headers: githubHeaders(settings.token),
+		method,
+		contentType: 'application/json',
+		body: body ? JSON.stringify(body) : undefined,
+		throw: false
+	});
+
+	if (response.status >= 400) {
+		new Notice(`GitHub request failed (${response.status}).`);
+		return undefined;
+	}
+
+	return response.json as GitHubIssue;
+}
 
 export async function createIssue(
 	settings: GitHobsSettings,
 	body: { title: string; body: string },
 	selectedRepo: string
-) {
-	const repo = settings.repos.find((r) => r.code === selectedRepo);
-
-	if (!repo) {
-		new Notice('Select repo!');
-		return;
+): Promise<GitHubIssue | undefined> {
+	const issue = await githubIssueRequest(settings, selectedRepo, '', 'POST', body);
+	if (issue) {
+		new Notice('Issue created.');
 	}
-
-	const res = await requestUrl({
-		url: `https://api.github.com/repos/${repo.owner}/${repo.repo}/issues`,
-		headers: { Authorization: `Bearer ${settings.token}` },
-		method: 'POST',
-		body: JSON.stringify(body)
-	});
-
-	if (res.status === 201) {
-		new Notice('Issue successfully created');
-	}
-
-	return res;
+	return issue;
 }
 
 export async function updateIssue(
@@ -32,41 +66,18 @@ export async function updateIssue(
 	issueId: string,
 	body: { title: string; body: string },
 	selectedRepo: string
-) {
-	const repo = settings.repos.find((r) => r.code === selectedRepo);
-
-	if (!repo) {
-		new Notice('Select repo!');
-		return;
+): Promise<GitHubIssue | undefined> {
+	const issue = await githubIssueRequest(settings, selectedRepo, `/${issueId}`, 'PATCH', body);
+	if (issue) {
+		new Notice('Issue updated.');
 	}
-
-	const res = await requestUrl({
-		url: `https://api.github.com/repos/${repo.owner}/${repo.repo}/issues/${issueId}`,
-		headers: { Authorization: `Bearer ${settings.token}` },
-		method: 'PATCH',
-		body: JSON.stringify(body)
-	});
-
-	if (res.status === 200) {
-		new Notice('Issue successfully updated');
-	}
-
-	return res;
+	return issue;
 }
 
-export async function getIssue(settings: GitHobsSettings, issueId: string, selectedRepo: string) {
-	const repo = settings.repos.find((r) => r.code === selectedRepo);
-
-	if (!repo) {
-		new Notice('Select repo!');
-		return;
-	}
-
-	const res = await requestUrl({
-		url: `https://api.github.com/repos/${repo.owner}/${repo.repo}/issues/${issueId}`,
-		headers: { Authorization: `Bearer ${settings.token}` },
-		method: 'GET'
-	});
-
-	return res;
+export async function getIssue(
+	settings: GitHobsSettings,
+	issueId: string,
+	selectedRepo: string
+): Promise<GitHubIssue | undefined> {
+	return githubIssueRequest(settings, selectedRepo, `/${issueId}`, 'GET');
 }
