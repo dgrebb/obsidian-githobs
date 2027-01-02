@@ -1,69 +1,84 @@
-import { GenericSettings, migrate } from 'helper/migrations';
-import { Plugin } from 'obsidian';
-
-import { GitHobsSettings, SettingTab } from 'settings';
-import { GithubIssueControlsView, GithubIssueControlsViewType } from 'view';
+import { Plugin, WorkspaceLeaf } from 'obsidian';
+import { migrate } from './helper/migrations';
+import { GitHobsSettingTab } from './settings-tab';
+import { DEFAULT_SETTINGS, GitHobsSettings } from './settings';
+import { GithubIssueControlsView, GithubIssueControlsViewType } from './view';
 
 export default class GitHobs extends Plugin {
-	settings: GitHobsSettings;
-	gitHubIssueControlsView: GithubIssueControlsView;
+	settings: GitHobsSettings = DEFAULT_SETTINGS;
 
-	private readonly toggleGitHubIssueControlsView = async (): Promise<void> => {
-		const existing = this.app.workspace.getLeavesOfType(GithubIssueControlsViewType);
-		if (existing.length) {
-			this.app.workspace.revealLeaf(existing[0]);
-			return;
-		}
-
-		await this.app.workspace.getRightLeaf(false).setViewState({
-			type: GithubIssueControlsViewType,
-			active: true
-		});
-
-		this.app.workspace.revealLeaf(
-			this.app.workspace.getLeavesOfType(GithubIssueControlsViewType)[0]
-		);
-	};
-
-	async onload() {
+	async onload(): Promise<void> {
 		await this.loadSettings();
 
 		this.registerView(
 			GithubIssueControlsViewType,
-			(leaf) =>
-				(this.gitHubIssueControlsView = new GithubIssueControlsView(leaf, this.settings))
+			(leaf: WorkspaceLeaf) => new GithubIssueControlsView(leaf, this)
 		);
 
-		this.addRibbonIcon('github', 'Manage a github issue', async () => {
-			this.toggleGitHubIssueControlsView();
+		this.addRibbonIcon('github', 'Manage a GitHub issue', () => {
+			void this.activateView();
 		});
 
-		this.addSettingTab(new SettingTab(this.app, this));
+		this.addCommand({
+			id: 'open-github-issue-controls',
+			name: 'Open GitHub issue controls',
+			callback: () => {
+				void this.activateView();
+			}
+		});
+
+		this.addSettingTab(new GitHobsSettingTab(this.app, this));
 
 		this.registerEvent(
-			this.app.workspace.on('file-open', () => this.gitHubIssueControlsView.load())
+			this.app.workspace.on('file-open', () => {
+				void this.refreshOpenViews();
+			})
 		);
 	}
 
-	onunload() {}
-
-	async loadSettings() {
-		const originalSettings: GenericSettings = await this.loadData();
-		const { newSettings, migrationsApplied } = migrate(originalSettings);
-
-		// Save settings if migrations have been applied
-		if (migrationsApplied) {
-			await this.saveData(newSettings);
+	async activateView(): Promise<void> {
+		const existing = this.app.workspace.getLeavesOfType(GithubIssueControlsViewType);
+		const existingLeaf = existing[0];
+		if (existingLeaf) {
+			await this.app.workspace.revealLeaf(existingLeaf);
+			return;
 		}
 
-		this.settings = newSettings;
+		const leaf = this.app.workspace.getRightLeaf(false);
+		if (!leaf) {
+			return;
+		}
 
-		// Debug only
-		// Merge originalSettings with DEFAULT_SETTINGS
-		// this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+		await leaf.setViewState({
+			type: GithubIssueControlsViewType,
+			active: true
+		});
+
+		const opened = this.app.workspace.getLeavesOfType(GithubIssueControlsViewType)[0];
+		if (opened) {
+			await this.app.workspace.revealLeaf(opened);
+		}
 	}
 
-	async saveSettings() {
+	async loadSettings(): Promise<void> {
+		const { newSettings, migrationsApplied } = migrate(await this.loadData());
+		this.settings = Object.assign({}, DEFAULT_SETTINGS, newSettings);
+
+		if (migrationsApplied) {
+			await this.saveSettings();
+		}
+	}
+
+	async saveSettings(): Promise<void> {
 		await this.saveData(this.settings);
+	}
+
+	private async refreshOpenViews(): Promise<void> {
+		for (const leaf of this.app.workspace.getLeavesOfType(GithubIssueControlsViewType)) {
+			const view = leaf.view;
+			if (view instanceof GithubIssueControlsView) {
+				await view.refresh();
+			}
+		}
 	}
 }
